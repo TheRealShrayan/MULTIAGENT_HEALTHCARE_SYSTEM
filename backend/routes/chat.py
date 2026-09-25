@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request, HTTPException
 from langchain_core.messages import HumanMessage, AIMessage
 
 from backend.schemas import ChatRequest, ChatResponse
+from backend.memory import Database
 
 router = APIRouter()
 
@@ -53,6 +54,14 @@ async def chat(req: ChatRequest, request: Request):
 
     if not workflow:
         raise HTTPException(status_code=503, detail="Workflow not initialized")
+    db = Database()
+
+    db.save_message(
+    session_id=req.session_id,
+    speaker="user",
+    message=req.message,
+    agent_name="user",
+)
 
     loop = asyncio.get_event_loop()
     response_text, agent = await loop.run_in_executor(
@@ -62,5 +71,12 @@ async def chat(req: ChatRequest, request: Request):
         req.session_id,
         req.message,
     )
+
+    db.save_message(
+    session_id=req.session_id,
+    speaker="assistant",
+    message=response_text,
+    agent_name=agent,
+)
 
     return ChatResponse(response=response_text, agent=agent)

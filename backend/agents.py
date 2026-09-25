@@ -22,40 +22,10 @@ from backend.token_manager import trim_conversation_messages
 from backend.memory import Database
 
 
-def save_message_to_db(session_id: str, speaker: str, message: str, agent_name: str = "system"):
-    """
-    Safely save conversation messages to PostgreSQL.
-    """
-    if not session_id or not message:
-        return
-    try:
-        db = Database()
-        db.save_message(
-            session_id=session_id,
-            speaker=speaker,
-            message=message,
-            agent_name=agent_name,
-        )
-        db.close()
-    except Exception as e:
-        print(f"[Warning] Could not save message to Postgres: {e}")
 
 
-def _save_last_user_message_if_new(state: dict, agent_name: str):
-    """
-    Extract and save latest user message to DB if present.
-    """
-    session_id = state.get("session_id")
-    messages = state.get("messages", [])
-    if session_id and messages:
-        last_msg = messages[-1]
-        if isinstance(last_msg, HumanMessage) and getattr(last_msg, "content", None):
-            save_message_to_db(
-                session_id=session_id,
-                speaker="user",
-                message=str(last_msg.content),
-                agent_name=agent_name,
-            )
+
+
 
 
 def _get_patient_context_header(session_id: str) -> str:
@@ -111,7 +81,7 @@ def create_supervisor(llm):
         start = time.time()
 
         session_id = state.get("session_id")
-        _save_last_user_message_if_new(state, "supervisor")
+        
 
         patient_header = _get_patient_context_header(session_id)
         # Trim conversation history to pass only necessary context to LLM
@@ -169,7 +139,7 @@ def create_heart_agent(llm):
     def heart_agent(state):
         start = time.time()
         session_id = state.get("session_id")
-        _save_last_user_message_if_new(state, "heart")
+        
 
         patient_header = _get_patient_context_header(session_id)
         trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=1500, max_messages=6)
@@ -182,13 +152,7 @@ def create_heart_agent(llm):
         response = _clean_response_message(response)
         print(f"Heart Agent took: {time.time() - start:.2f} seconds")
 
-        if session_id and getattr(response, "content", None):
-            save_message_to_db(
-                session_id=session_id,
-                speaker="assistant",
-                message=str(response.content),
-                agent_name="heart",
-            )
+       
 
         return {
             "messages": [response]
@@ -205,7 +169,7 @@ def create_medication_agent(llm):
 
     def medication_agent(state):
         session_id = state.get("session_id")
-        _save_last_user_message_if_new(state, "medication")
+        
 
         patient_header = _get_patient_context_header(session_id)
         trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=1500, max_messages=6)
@@ -217,13 +181,7 @@ def create_medication_agent(llm):
         response = model.invoke(messages)
         response = _clean_response_message(response)
 
-        if session_id and getattr(response, "content", None):
-            save_message_to_db(
-                session_id=session_id,
-                speaker="assistant",
-                message=str(response.content),
-                agent_name="medication",
-            )
+        
 
         return {
             "messages": [response]
@@ -240,7 +198,7 @@ def create_general_agent(llm):
 
     def general_agent(state):
         session_id = state.get("session_id")
-        _save_last_user_message_if_new(state, "general")
+        
 
         patient_header = _get_patient_context_header(session_id)
         trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=1500, max_messages=6)
@@ -252,13 +210,7 @@ def create_general_agent(llm):
         response = model.invoke(messages)
         response = _clean_response_message(response)
 
-        if session_id and getattr(response, "content", None):
-            save_message_to_db(
-                session_id=session_id,
-                speaker="assistant",
-                message=str(response.content),
-                agent_name="general",
-            )
+        
 
         return {
             "messages": [response]
@@ -275,7 +227,7 @@ def create_emergency_agent(llm):
 
     def emergency_agent(state):
         session_id = state.get("session_id")
-        _save_last_user_message_if_new(state, "emergency")
+       
 
         patient_header = _get_patient_context_header(session_id)
         trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=1500, max_messages=6)
@@ -287,13 +239,7 @@ def create_emergency_agent(llm):
         response = model.invoke(messages)
         response = _clean_response_message(response)
 
-        if session_id and getattr(response, "content", None):
-            save_message_to_db(
-                session_id=session_id,
-                speaker="assistant",
-                message=str(response.content),
-                agent_name="emergency",
-            )
+        
 
         return {
             "messages": [response]
