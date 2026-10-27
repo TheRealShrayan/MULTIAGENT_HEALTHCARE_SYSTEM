@@ -1,38 +1,117 @@
 /**
- * API Client — wraps all fetch calls to the FastAPI backend.
- * Uses the Vite dev proxy (/api → localhost:8000), so no CORS issues.
+ * Lifelink AI API Client
+ * Adds authentication to API requests and supports session recovery.
  */
 
-const API_BASE = '';  // empty = uses Vite proxy in dev
+const API_BASE = '';
+
+const TOKEN_KEY = 'lifelink_access_token';
+const USER_KEY = 'lifelink_user';
 
 // ============================================================
-// Helpers
+// Authentication helpers
+// ============================================================
+
+function authHeaders(extraHeaders = {}) {
+  const headers = new Headers(extraHeaders);
+  const token = sessionStorage.getItem(TOKEN_KEY);
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  return headers;
+}
+
+export function getAuthenticatedUser() {
+  const value = sessionStorage.getItem(USER_KEY);
+
+  if (!value) return null;
+
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
+export function isAuthenticated() {
+  return Boolean(sessionStorage.getItem(TOKEN_KEY));
+}
+
+export function logout() {
+  sessionStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(USER_KEY);
+}
+
+export async function loginWithGoogle(credential) {
+  const result = await request('/api/auth/google', {
+    method: 'POST',
+    body: JSON.stringify({ credential }),
+  });
+
+  if (!result.access_token || !result.user) {
+    throw new Error('Login response was incomplete.');
+  }
+
+  sessionStorage.setItem(TOKEN_KEY, result.access_token);
+  sessionStorage.setItem(USER_KEY, JSON.stringify(result.user));
+
+  return result;
+}
+
+// ============================================================
+// General request helper
 // ============================================================
 
 async function request(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || 'Request failed');
+  const headers = authHeaders(options.headers || {});
+  const isFormData =
+    typeof FormData !== 'undefined' && options.body instanceof FormData;
+
+  if (
+    !isFormData &&
+    options.body !== undefined &&
+    !headers.has('Content-Type')
+  ) {
+    headers.set('Content-Type', 'application/json');
   }
+
+  const res = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({
+      detail: res.statusText,
+    }));
+
+    if (res.status === 401) {
+      logout();
+    }
+
+    throw new Error(error.detail || 'Request failed');
+  }
+
   return res.json();
 }
 
-
 // ============================================================
-// Onboarding
+// Legacy onboarding
+// Do not use this for Google-authenticated session creation.
 // ============================================================
 
 export async function onboard({ name, age, gender }) {
   return request('/api/onboard', {
     method: 'POST',
-    body: JSON.stringify({ name, age: Number(age), gender }),
+    body: JSON.stringify({
+      name,
+      age: Number(age),
+      gender,
+    }),
   });
 }
-
 
 // ============================================================
 // Chat
@@ -41,10 +120,12 @@ export async function onboard({ name, age, gender }) {
 export async function sendMessage(sessionId, message) {
   return request('/api/chat', {
     method: 'POST',
-    body: JSON.stringify({ session_id: sessionId, message }),
+    body: JSON.stringify({
+      session_id: sessionId,
+      message,
+    }),
   });
 }
-
 
 // ============================================================
 // Reports
@@ -61,10 +142,66 @@ export async function getReport(sessionId) {
   return request(`/api/report/${sessionId}`);
 }
 
+// Use this function instead of a normal <a href> for PDF downloads.
+// A normal link cannot automatically attach the Bearer token.
+export async function downloadReportPdf(sessionId) {
+  const res = await fetch(
+    `${API_BASE}/api/report/download/${sessionId}`,
+    { headers: authHeaders() },
+  );
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({
+      detail: res.statusText,
+    }));
+
+    if (res.status === 401) logout();
+
+    throw new Error(error.detail || 'Unable to download report');
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.download = `Lifelink_Report_${sessionId.slice(0, 8)}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// Retained for compatibility with existing imports.
+// Protected downloads should use downloadReportPdf().
 export function getReportDownloadUrl(sessionId) {
   return `${API_BASE}/api/report/download/${sessionId}`;
 }
 
+// ============================================================
+// ECG Scanner
+// ============================================================
+
+export async function uploadECG(sessionId, imageFile) {
+  const formData = new FormData();
+  formData.append('session_id', sessionId);
+  formData.append('file', imageFile);
+
+  const res = await fetch(`${API_BASE}/api/ecg/predict`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const error = await res.json().catch(() => ({ detail: res.statusText }));
+    if (res.status === 401) logout();
+    throw new Error(error.detail || 'ECG prediction failed');
+  }
+
+  return res.json();
+}
 
 // ============================================================
 // Hospitals
@@ -74,19 +211,23 @@ export async function findHospitals() {
   return request('/api/hospitals/find', { method: 'POST' });
 }
 
-
 // ============================================================
 // Sessions
 // ============================================================
 
-export async function listSessions(userId) {
-  return request(`/api/sessions/user/${userId}`);
+// The backend identifies the user from the token.
+// Never send a user_id supplied by the browser.
+export async function listSessions() {
+  return request('/api/sessions');
+}
+
+export async function createSession() {
+  return request('/api/sessions', { method: 'POST' });
 }
 
 export async function getSessionMessages(sessionId) {
   return request(`/api/sessions/${sessionId}/messages`);
 }
-
 
 // ============================================================
 // Voice — STT
@@ -98,36 +239,45 @@ export async function transcribeAudio(audioBlob) {
 
   const res = await fetch(`${API_BASE}/api/stt`, {
     method: 'POST',
+    headers: authHeaders(),
     body: formData,
   });
+
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    const err = await res.json().catch(() => ({
+      detail: res.statusText,
+    }));
+
     throw new Error(err.detail || 'STT failed');
   }
+
   return res.json();
 }
 
-
 // ============================================================
-// Voice — TTS (returns audio for playback)
+// Voice — TTS
 // ============================================================
 
 let currentAudio = null;
 
 export async function speakText(text) {
-  // Stop any currently playing audio first
   stopSpeaking();
 
   const res = await fetch(`${API_BASE}/api/tts`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: authHeaders({
+      'Content-Type': 'application/json',
+    }),
     body: JSON.stringify({ text }),
   });
 
-  if (!res.ok) throw new Error('TTS failed');
+  if (!res.ok) {
+    throw new Error('TTS failed');
+  }
 
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
+
   currentAudio = new Audio(url);
   currentAudio.play();
 

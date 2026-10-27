@@ -42,7 +42,8 @@ async def lifespan(app: FastAPI):
         temperature=0.0,
         max_retries=3,
     )
-    print("[OK] Groq LLM ready (llama-3.3-70b-versatile)")
+    app.state.llm = llm
+    print("[OK] Groq LLM ready (gpt-oss-120b)")
 
     # 2. LangGraph workflow (reused across all requests — InMemorySaver keeps state)
     app.state.workflow = create_workflow(llm=llm)
@@ -92,6 +93,8 @@ from backend.routes.reports import router as reports_router
 from backend.routes.hospitals import router as hospitals_router
 from backend.routes.voice import router as voice_router
 from backend.routes.sessions import router as sessions_router
+from backend.routes.ecg import router as ecg_router
+from backend.routes.auth import router as auth_router
 
 app.include_router(onboarding_router, tags=["Onboarding"])
 app.include_router(chat_router, tags=["Chat"])
@@ -99,6 +102,8 @@ app.include_router(reports_router, tags=["Reports"])
 app.include_router(hospitals_router, tags=["Hospitals"])
 app.include_router(voice_router, tags=["Voice"])
 app.include_router(sessions_router, tags=["Sessions"])
+app.include_router(ecg_router, prefix="/api")
+app.include_router(auth_router)
 
 
 # ============================================================

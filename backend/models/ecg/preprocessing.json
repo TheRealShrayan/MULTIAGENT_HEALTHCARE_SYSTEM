@@ -1,0 +1,19 @@
+{
+  "image_size": [
+    224,
+    224
+  ],
+  "color_mode": "RGB",
+  "input_pixel_range": [
+    0,
+    255
+  ],
+  "normalization": "Included in the saved model: rescale to [-1, 1]",
+  "input_shape": [
+    224,
+    224,
+    3
+  ],
+  "num_classes": 4,
+  "class_names_file": "class_names.json"
+}

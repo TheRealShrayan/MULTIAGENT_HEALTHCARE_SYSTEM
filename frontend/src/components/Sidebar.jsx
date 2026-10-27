@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
-import { listSessions } from '../api'
+import { useNavigate } from 'react-router-dom'
+import { listSessions, logout } from '../api'
 
 export default function Sidebar({
   session,
@@ -8,6 +9,7 @@ export default function Sidebar({
   onOpenHospital,
   onSessionSwitch,
 }) {
+  const navigate = useNavigate()
   const [sessions, setSessions] = useState([])
 
   // Load sessions on mount and when session changes
@@ -33,6 +35,12 @@ export default function Sidebar({
     }
   }
 
+  const handleLogout = () => {
+    logout()
+    sessionStorage.removeItem('healthcare_session')
+    navigate('/', { replace: true })
+  }
+
   return (
     <aside className="sidebar">
       {/* Patient Card */}
@@ -56,6 +64,9 @@ export default function Sidebar({
       <div className="sidebar-actions">
         <button className="btn-sidebar accent" onClick={onNewChat}>
           ➕ New Consultation
+        </button>
+        <button className="btn-sidebar" onClick={() => navigate('/ecg')}>
+          🫀 ECG Scanner
         </button>
       </div>
 
@@ -89,6 +100,9 @@ export default function Sidebar({
         </button>
         <button className="btn-sidebar danger" onClick={onOpenHospital}>
           🏥 Find Nearby Hospitals
+        </button>
+        <button className="btn-sidebar danger" onClick={handleLogout}>
+          🚪 Logout
         </button>
       </div>
     </aside>

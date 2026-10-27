@@ -1,0 +1,79 @@
+{
+  "model": "Original MobileNetV2 ECG classifier",
+  "test_accuracy": 0.7297297297297297,
+  "macro_f1": 0.5331272893772894,
+  "weighted_f1": 0.6852118602118603,
+  "test_samples": 74,
+  "class_names": [
+    "Abnormal Heartbeat",
+    "History of MI",
+    "Myocardial Infarction",
+    "Normal"
+  ],
+  "classification_report": {
+    "Abnormal Heartbeat": {
+      "precision": 0.7906976744186046,
+      "recall": 0.9714285714285714,
+      "f1-score": 0.8717948717948718,
+      "support": 35.0
+    },
+    "History of MI": {
+      "precision": 1.0,
+      "recall": 0.15384615384615385,
+      "f1-score": 0.26666666666666666,
+      "support": 13.0
+    },
+    "Myocardial Infarction": {
+      "precision": 0.3333333333333333,
+      "recall": 0.25,
+      "f1-score": 0.2857142857142857,
+      "support": 4.0
+    },
+    "Normal": {
+      "precision": 0.6538461538461539,
+      "recall": 0.7727272727272727,
+      "f1-score": 0.7083333333333334,
+      "support": 22.0
+    },
+    "accuracy": 0.7297297297297297,
+    "macro avg": {
+      "precision": 0.694469290399523,
+      "recall": 0.5370004995004996,
+      "f1-score": 0.5331272893772894,
+      "support": 74.0
+    },
+    "weighted avg": {
+      "precision": 0.7620590178729715,
+      "recall": 0.7297297297297297,
+      "f1-score": 0.6852118602118603,
+      "support": 74.0
+    }
+  },
+  "confusion_matrix": [
+    [
+      34,
+      0,
+      1,
+      0
+    ],
+    [
+      3,
+      2,
+      0,
+      8
+    ],
+    [
+      2,
+      0,
+      1,
+      1
+    ],
+    [
+      4,
+      0,
+      1,
+      17
+    ]
+  ],
+  "warning": "Hackathon prototype only; not clinically validated. The small dataset, especially the MI class, limits reliability."
+}

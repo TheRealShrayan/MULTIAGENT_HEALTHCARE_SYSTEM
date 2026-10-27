@@ -1,44 +1,80 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { onboard } from '../api'
+import { GoogleLogin } from '@react-oauth/google'
+import {
+  loginWithGoogle,
+  listSessions,
+  createSession,
+  getAuthenticatedUser,
+  isAuthenticated,
+} from '../api'
 
 export default function Onboarding() {
   const navigate = useNavigate()
-  const [form, setForm] = useState({ name: '', age: '', gender: '' })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  const isValid = form.name.trim() && form.age && Number(form.age) > 0 && form.gender
+  async function openUserSession(user) {
+    const sessions = await listSessions()
+    const session = sessions.length > 0
+      ? sessions[0]
+      : await createSession()
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (!isValid) return
+    sessionStorage.setItem(
+      'healthcare_session',
+      JSON.stringify({
+        user_id: user.id,
+        session_id: session.id,
+        name: user.name || '',
+        age: null,
+        gender: null,
+      }),
+    )
+
+    navigate('/chat', { replace: true })
+  }
+
+  // Restore the authenticated user's session after returning to this page.
+  useEffect(() => {
+    if (!isAuthenticated()) return
+
+    let cancelled = false
+
+    async function restore() {
+      try {
+        const user = getAuthenticatedUser()
+        if (user) {
+          await openUserSession(user)
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.message || 'Could not restore your session.')
+        }
+      }
+    }
+
+    restore()
+
+    return () => {
+      cancelled = true
+    }
+  }, [navigate])
+
+  async function handleGoogleSuccess(response) {
+    if (!response.credential) {
+      setError('Google did not return a sign-in credential.')
+      return
+    }
 
     setLoading(true)
     setError('')
 
     try {
-      const data = await onboard({
-        name: form.name.trim(),
-        age: Number(form.age),
-        gender: form.gender,
-      })
-
-      // Store session info for the chat page
-      sessionStorage.setItem(
-        'healthcare_session',
-        JSON.stringify({
-          user_id: data.user_id,
-          session_id: data.session_id,
-          name: data.name,
-          age: data.age,
-          gender: data.gender,
-        })
-      )
-
-      navigate('/chat')
+      // Backend verifies Google's identity and returns our application token.
+      const result = await loginWithGoogle(response.credential)
+      await openUserSession(result.user)
     } catch (err) {
-      setError(err.message || 'Failed to start session. Is the backend running?')
+      setError(err.message || 'Google sign-in failed. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -46,82 +82,84 @@ export default function Onboarding() {
 
   return (
     <div className="onboarding-page">
-      <form className="onboarding-card" onSubmit={handleSubmit}>
-        {/* Icon */}
-        <div className="onboarding-icon">🏥</div>
 
-        {/* Title */}
-        <h1 className="onboarding-title">Healthcare AI Assistant</h1>
-        <p className="onboarding-subtitle">
-          AI-powered multi-agent health consultation
-        </p>
-
-        {/* Name */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="name">Full Name</label>
-          <input
-            id="name"
-            className="form-input"
-            type="text"
-            placeholder="Enter your name"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            autoFocus
-          />
-        </div>
-
-        {/* Age */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="age">Age</label>
-          <input
-            id="age"
-            className="form-input"
-            type="number"
-            min="1"
-            max="150"
-            placeholder="Enter your age"
-            value={form.age}
-            onChange={(e) => setForm({ ...form, age: e.target.value })}
-          />
-        </div>
-
-        {/* Gender */}
-        <div className="form-group">
-          <label className="form-label" htmlFor="gender">Gender</label>
-          <select
-            id="gender"
-            className="form-select"
-            value={form.gender}
-            onChange={(e) => setForm({ ...form, gender: e.target.value })}
-          >
-            <option value="">Select gender</option>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Other">Other</option>
-          </select>
-        </div>
-
-        {/* Error */}
-        {error && (
-          <p style={{ color: 'var(--danger)', fontSize: '0.85rem', marginBottom: 8 }}>
-            ⚠️ {error}
+      {/* Left branding panel */}
+      <div className="onboarding-left">
+        <div className="onboarding-brand">
+          <div className="onboarding-logo-wrap">
+            <div className="onboarding-logo">🩺</div>
+          </div>
+          <h1 className="onboarding-title">Lifelink AI</h1>
+          <p className="onboarding-tagline">
+            Your intelligent multi-agent health companion
           </p>
-        )}
+        </div>
 
-        {/* Submit */}
-        <button
-          type="submit"
-          className="btn-primary"
-          disabled={!isValid || loading}
-        >
-          {loading ? 'Starting Session...' : 'Begin Consultation →'}
-        </button>
+        <ul className="onboarding-features">
+          {[
+            { icon: '🫀', label: 'ECG Image Analysis', sub: 'MobileNetV2 rhythm classifier' },
+            { icon: '💊', label: 'Medication Guidance', sub: 'Drug-allergy contraindication checks' },
+            { icon: '🧠', label: 'Specialist Agents', sub: 'Cardiology · Pharmacology · Emergency' },
+            { icon: '📋', label: 'PDF Health Reports', sub: 'Shareable consultation summaries' },
+            { icon: '🏥', label: 'Hospital Finder', sub: 'GPS-based emergency routing' },
+          ].map(({ icon, label, sub }) => (
+            <li key={label} className="onboarding-feature-item">
+              <span className="onboarding-feature-icon">{icon}</span>
+              <span>
+                <strong>{label}</strong>
+                <span className="onboarding-feature-sub"> — {sub}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
 
-        {/* Footer */}
-        <p className="onboarding-footer">
-          ⚠️ AI assistant — not a substitute for professional medical advice
+        <p className="onboarding-disclaimer">
+          ⚕️ AI outputs are for informational purposes only.<br />
+          Always consult a qualified healthcare professional.
         </p>
-      </form>
+      </div>
+
+      {/* Right sign-in panel */}
+      <div className="onboarding-right">
+        <div className="onboarding-card">
+          <div className="onboarding-card-header">
+            <div className="onboarding-icon">💙</div>
+            <h2 className="onboarding-card-title">Welcome back</h2>
+            <p className="onboarding-card-sub">
+              Sign in securely with your Google account.<br />
+              Your sessions are saved and restored automatically.
+            </p>
+          </div>
+
+          <div className="onboarding-google-wrap">
+            {loading ? (
+              <div className="onboarding-signing-in">
+                <div className="spinner" style={{ width: 28, height: 28 }} />
+                <span>Signing you in…</span>
+              </div>
+            ) : (
+              <GoogleLogin
+                onSuccess={handleGoogleSuccess}
+                onError={() => setError('Google sign-in was unsuccessful.')}
+                text="continue_with"
+                shape="rectangular"
+                theme="outline"
+                width="280"
+              />
+            )}
+          </div>
+
+          {error && (
+            <p role="alert" className="onboarding-error">
+              ⚠️ {error}
+            </p>
+          )}
+
+          <p className="onboarding-footer">
+            No email/password account needed — Google sign-in only.
+          </p>
+        </div>
+      </div>
     </div>
   )
 }

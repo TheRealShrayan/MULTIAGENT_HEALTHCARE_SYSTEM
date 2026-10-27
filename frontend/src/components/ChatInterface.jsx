@@ -147,9 +147,37 @@ export default function ChatInterface() {
           {messages.length === 0 ? (
             <div className="messages-empty">
               <div className="messages-empty-icon">🩺</div>
-              <div className="messages-empty-text">Start your consultation</div>
+              <div className="messages-empty-text">
+                Good to see you, {session?.name?.split(' ')[0] || 'there'}!
+              </div>
               <div className="messages-empty-hint">
-                Describe your symptoms or ask a health question
+                Describe your symptoms or choose a quick action below
+              </div>
+              <div className="welcome-quick-actions">
+                <button
+                  className="welcome-quick-card"
+                  onClick={() => navigate('/ecg')}
+                >
+                  <span className="welcome-quick-icon">🫀</span>
+                  <span className="welcome-quick-label">ECG Scanner</span>
+                  <span className="welcome-quick-sub">Upload &amp; analyse an ECG image</span>
+                </button>
+                <button
+                  className="welcome-quick-card"
+                  onClick={() => setShowHospital(true)}
+                >
+                  <span className="welcome-quick-icon">🏥</span>
+                  <span className="welcome-quick-label">Find Hospitals</span>
+                  <span className="welcome-quick-sub">Locate nearby emergency care</span>
+                </button>
+                <button
+                  className="welcome-quick-card"
+                  onClick={() => setShowReport(true)}
+                >
+                  <span className="welcome-quick-icon">📋</span>
+                  <span className="welcome-quick-label">Health Report</span>
+                  <span className="welcome-quick-sub">Generate your consultation PDF</span>
+                </button>
               </div>
             </div>
           ) : (

@@ -39,6 +39,7 @@ def _get_patient_context_header(session_id: str) -> str:
         db = Database()
         user_info = db.get_user_by_session(session_id) or {}
         raw_state = db.get_patient_state(session_id) or {}
+        ecg_analysis = db.get_latest_ecg_analysis(session_id)  # ← NEW: fetch latest ECG result
         db.close()
 
         name = user_info.get("name", "Unknown")
@@ -57,6 +58,18 @@ def _get_patient_context_header(session_id: str) -> str:
         symptoms = ", ".join(state_dict.get("symptoms", [])) or "None recorded yet"
         meds = ", ".join(state_dict.get("current_medications", [])) or "None recorded yet"
 
+        # ← NEW: format ECG line only when an analysis exists for this session
+        if ecg_analysis:
+            confidence_pct = round(ecg_analysis.get("model_score", 0) * 100, 1)
+            ecg_line = (
+                f"- Latest ECG Analysis: {ecg_analysis['predicted_class']} "
+                f"(confidence {confidence_pct}%, "
+                f"model: {ecg_analysis.get('model_version', 'unknown')}, "
+                f"recorded: {ecg_analysis.get('created_at', 'unknown')})\n"
+            )
+        else:
+            ecg_line = "- Latest ECG Analysis: None on file\n"
+
         return (
             f"[PATIENT PROFILE CONTEXT]\n"
             f"- Name: {name}\n"
@@ -65,6 +78,7 @@ def _get_patient_context_header(session_id: str) -> str:
             f"- Chief Complaint: {complaint}\n"
             f"- Recorded Symptoms: {symptoms}\n"
             f"- Known Medications: {meds}\n"
+            f"{ecg_line}"                          # ← NEW line appended
         )
     except Exception as e:
         return f"[PATIENT PROFILE CONTEXT]\n- Profile Info: Unavailable ({e})\n"
@@ -85,7 +99,7 @@ def create_supervisor(llm):
 
         patient_header = _get_patient_context_header(session_id)
         # Trim conversation history to pass only necessary context to LLM
-        trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=1500, max_messages=6)
+        trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=2500, max_messages=10)
 
         messages = [
             SystemMessage(content=f"{SUPERVISOR_PROMPT}\n\n{patient_header}")
@@ -142,7 +156,7 @@ def create_heart_agent(llm):
         
 
         patient_header = _get_patient_context_header(session_id)
-        trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=1500, max_messages=6)
+        trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=2500, max_messages=10)
 
         messages = [
             SystemMessage(content=f"{HEART_PROMPT}\n\n{patient_header}")
@@ -172,7 +186,7 @@ def create_medication_agent(llm):
         
 
         patient_header = _get_patient_context_header(session_id)
-        trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=1500, max_messages=6)
+        trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=2500, max_messages=10)
 
         messages = [
             SystemMessage(content=f"{MEDICATION_PROMPT}\n\n{patient_header}")
@@ -201,7 +215,7 @@ def create_general_agent(llm):
         
 
         patient_header = _get_patient_context_header(session_id)
-        trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=1500, max_messages=6)
+        trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=2500, max_messages=10)
 
         messages = [
             SystemMessage(content=f"{GENERAL_PROMPT}\n\n{patient_header}")
@@ -230,7 +244,7 @@ def create_emergency_agent(llm):
        
 
         patient_header = _get_patient_context_header(session_id)
-        trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=1500, max_messages=6)
+        trimmed_history = trim_conversation_messages(state.get("messages", []), max_tokens=2500, max_messages=10)
 
         messages = [
             SystemMessage(content=f"{EMERGENCY_PROMPT}\n\n{patient_header}")

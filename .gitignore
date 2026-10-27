@@ -10,21 +10,40 @@ wheels/
 # Virtual environments
 .venv
 
-
-
-# 1. Temporary Audio Files 
-# (Your tts.py creates temporary .mp3 files. If the script crashes before 
-# cleaning them up, you don't want them uploaded to GitHub.)
+# Temporary audio files (tts.py creates these; ignore if script crashes before cleanup)
 *.mp3
 *.wav
 *.flac
 
-
+# Cache & large binary weight files (HuggingFace, PyTorch, etc.)
 .cache/
-models/
 *.bin
 *.pt
 
+# ECG model is only 9MB — commit it directly, so DON'T ignore backend/models/
+# (removed the broad "models/" rule that was hiding ecg_model.keras)
 
+# FAISS Vector Indexes — rebuilt by running ingestion scripts, no need to commit
+indexes/
+backend/indexes/
+
+# Generated PDF Reports — regeneratable from NeonDB at any time
+generated_reports/
+backend/generated_reports/
+
+# Node modules & frontend production build
+frontend/node_modules/
+frontend/dist/
+frontend/.next/
+
+# Backup files
+*.bak
+
+# OS / IDE files
 .vscode/
+.DS_Store
+Thumbs.db
+.ipynb_checkpoints/
 
+# Duplicate Windows files with spaces in names
+*" (1)".*
