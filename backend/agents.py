@@ -115,6 +115,7 @@ def create_supervisor(llm):
             "medication",
             "general",
             "emergency",
+            "ecg_scan",
             "end",
         ]:
             route = "general"

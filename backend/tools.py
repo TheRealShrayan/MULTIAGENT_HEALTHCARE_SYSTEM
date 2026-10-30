@@ -5,6 +5,10 @@ from langchain_core.tools import tool
 from langchain_tavily import TavilySearch
 from langchain_community.vectorstores import FAISS
 from langchain_huggingface import HuggingFaceEmbeddings
+from backend.emergency.ambulance import send_ambulance_call_request
+from typing import Annotated
+from langgraph.prebuilt import InjectedState
+from langchain_core.messages import AIMessage, HumanMessage
 
 import time
 load_dotenv()
@@ -506,6 +510,84 @@ def find_nearest_hospitals() -> str:
     summary = "; ".join(f"{i}. {h['name']} ({h['distance']:.2f} km)" for i, h in enumerate(top3, 1))
     return (f"Success! User GPS: ({user_lat}, {user_lon}). Top 3 nearest hospitals via {source}: {summary}. "
             f"Google Maps route to {best['name']} opened on the laptop, and all 3 routes sent to Telegram.")
+
+# ============================================================
+# Ambulance Request Tool — Emergency Agent Only
+# ============================================================
+
+@tool
+def request_ambulance(
+    state: Annotated[dict, InjectedState]
+) -> str:
+    """
+    Send an ambulance-call notification only after the user has
+    explicitly confirmed the request using CONFIRM AMBULANCE.
+    """
+
+    messages = state.get("messages", [])
+
+    # Find the latest message written by the user.
+    latest_user_index = next(
+        (
+            i
+            for i in range(len(messages) - 1, -1, -1)
+            if isinstance(messages[i], HumanMessage)
+        ),
+        None,
+    )
+
+    if latest_user_index is None:
+        return "Ambulance request denied: no user confirmation found."
+
+    user_text = messages[latest_user_index].content
+
+    # Require an explicit confirmation phrase.
+    if not isinstance(user_text, str):
+        return "Ambulance request denied: confirmation was not recognized."
+
+    if user_text.strip().upper() != "CONFIRM AMBULANCE":
+        return (
+            "Ambulance request not triggered. "
+            "The user must explicitly confirm the request."
+        )
+
+    # Confirm the assistant previously requested this exact confirmation.
+    previous_assistant = next(
+        (
+            messages[i]
+            for i in range(latest_user_index - 1, -1, -1)
+            if isinstance(messages[i], AIMessage)
+        ),
+        None,
+    )
+
+    previous_text = (
+        previous_assistant.content.lower()
+        if previous_assistant
+        and isinstance(previous_assistant.content, str)
+        else ""
+    )
+
+    if not (
+        "confirm ambulance" in previous_text
+        and "reply" in previous_text
+        and ("dialler" in previous_text or "dialer" in previous_text)
+    ):
+        return (
+            "Ambulance request denied: the required confirmation "
+            "prompt was not found."
+        )
+
+    # Only now send the Telegram notification.
+    result = send_ambulance_call_request()
+
+    if result.get("success"):
+        return result["message"]
+
+    return result.get(
+        "message",
+        "Could not send the ambulance-call notification.",
+    )
 # ============================================================
 # Tool Collections
 # ============================================================
@@ -525,7 +607,8 @@ medication_tools = [
 
 emergency_tools = [
     web_search_medical,
-    find_nearest_hospitals
+    find_nearest_hospitals,
+    request_ambulance,
 ]
 
 general_tools = [

@@ -32,6 +32,7 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     response: str
     agent: str = "healthcare"
+    action: str | None = None
 
 
 # ============================================================

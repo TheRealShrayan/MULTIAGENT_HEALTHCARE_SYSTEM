@@ -29,6 +29,7 @@ class AgentState(TypedDict):
     session_id: str
 
     route: NotRequired[str]
+    action: NotRequired[str]
     completed_agents: NotRequired[list[str]]
 
     patient_name: NotRequired[str]
@@ -144,6 +145,7 @@ def create_workflow(llm):
         "medication": "medication",
         "general": "general",
         "emergency": "emergency",
+        "ecg_scan": END,
         END: END,
     },
 )

@@ -258,7 +258,79 @@ export async function transcribeAudio(audioBlob) {
 // Voice — TTS
 // ============================================================
 
+// let currentAudio = null;
+
+// export async function speakText(text) {
+//   stopSpeaking();
+
+//   const res = await fetch(`${API_BASE}/api/tts`, {
+//     method: 'POST',
+//     headers: authHeaders({
+//       'Content-Type': 'application/json',
+//     }),
+//     body: JSON.stringify({ text }),
+//   });
+
+//   if (!res.ok) {
+//     throw new Error('TTS failed');
+//   }
+
+//   const blob = await res.blob();
+//   const url = URL.createObjectURL(blob);
+
+//   currentAudio = new Audio(url);
+//   currentAudio.play();
+
+//   currentAudio.onended = () => {
+//     URL.revokeObjectURL(url);
+//     currentAudio = null;
+//   };
+
+//   return currentAudio;
+// }
+
+// export function stopSpeaking() {
+//   if (currentAudio) {
+//     currentAudio.pause();
+//     currentAudio.currentTime = 0;
+//     currentAudio = null;
+//   }
+// }
+
+
+
+
+
+
+
+
+// ============================================================
+// Voice — TTS
+// ============================================================
+function formatTextForSpeech(text) {
+  return String(text || '')
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/\*\*(.*?)\*\*/g, '$1')
+    .replace(/__(.*?)__/g, '$1')
+    .replace(/\*([^*]+)\*/g, '$1')
+    .replace(/_([^_]+)_/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s*[-*+]\s+/gm, '')
+    .replace(/^\s*\d+\.\s+/gm, '')
+    .replace(/^\s*>\s?/gm, '')
+    .replace(/\n{2,}/g, '. ')
+    .replace(/\n/g, '. ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+
+
+
 let currentAudio = null;
+let currentAudioUrl = null;
 
 export async function speakText(text) {
   stopSpeaking();
@@ -268,25 +340,58 @@ export async function speakText(text) {
     headers: authHeaders({
       'Content-Type': 'application/json',
     }),
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text: formatTextForSpeech(text) }),
   });
 
   if (!res.ok) {
-    throw new Error('TTS failed');
+    const error = await res.json().catch(() => ({
+      detail: res.statusText,
+    }));
+
+    throw new Error(error.detail || 'TTS failed');
   }
 
   const blob = await res.blob();
-  const url = URL.createObjectURL(blob);
 
-  currentAudio = new Audio(url);
-  currentAudio.play();
+  if (!blob.size) {
+    throw new Error('TTS returned an empty audio file.');
+  }
 
-  currentAudio.onended = () => {
-    URL.revokeObjectURL(url);
-    currentAudio = null;
+  currentAudioUrl = URL.createObjectURL(blob);
+  currentAudio = new Audio(currentAudioUrl);
+
+  const audio = currentAudio;
+
+  audio.onended = () => {
+    if (currentAudio === audio) {
+      currentAudio = null;
+
+      if (currentAudioUrl) {
+        URL.revokeObjectURL(currentAudioUrl);
+        currentAudioUrl = null;
+      }
+    }
   };
 
-  return currentAudio;
+  audio.onerror = () => {
+    console.error('Audio playback failed.', {
+      audioError: audio.error,
+      blobType: blob.type,
+      blobSize: blob.size,
+    });
+  };
+
+  try {
+    await audio.play();
+    return audio;
+  } catch (error) {
+    if (currentAudio === audio) {
+      stopSpeaking();
+    }
+
+    console.error('Unable to play assistant speech:', error);
+    throw error;
+  }
 }
 
 export function stopSpeaking() {
@@ -294,5 +399,10 @@ export function stopSpeaking() {
     currentAudio.pause();
     currentAudio.currentTime = 0;
     currentAudio = null;
+  }
+
+  if (currentAudioUrl) {
+    URL.revokeObjectURL(currentAudioUrl);
+    currentAudioUrl = null;
   }
 }

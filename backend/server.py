@@ -96,6 +96,7 @@ from backend.routes.sessions import router as sessions_router
 from backend.routes.ecg import router as ecg_router
 from backend.routes.auth import router as auth_router
 
+
 app.include_router(onboarding_router, tags=["Onboarding"])
 app.include_router(chat_router, tags=["Chat"])
 app.include_router(reports_router, tags=["Reports"])

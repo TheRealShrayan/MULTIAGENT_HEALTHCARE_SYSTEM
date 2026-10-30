@@ -25,7 +25,7 @@ dependencies = [
     "torchaudio>=2.11.0",
     "scipy>=1.17.1",
     "soundfile>=0.14.0",
-    "edge-tts>=7.2.8",
+    "edge-tts>=7.3.1",
     "pygame>=2.6.1",
     "markdown>=3.10.3",
     "xhtml2pdf>=0.2.17",
@@ -42,4 +42,7 @@ dependencies = [
     "pillow>=12.3.0",
     "google-auth>=2.62.0",
     "pyjwt>=2.15.1",
+    "tensorflow>=2.21.0",
+    "nvidia-cublas-cu12>=12.9.2.10",
+    "nvidia-cudnn-cu12>=9.27.0.42",
 ]

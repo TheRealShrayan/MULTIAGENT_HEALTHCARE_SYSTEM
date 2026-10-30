@@ -109,14 +109,20 @@ async def text_to_speech(req: TTSRequest):
     communicate = edge_tts.Communicate(req.text, voice, rate=rate)
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as tf:
-        temp_path = tf.name
-
+        temp_path = tf.name  
     try:
         await communicate.save(temp_path)
     except Exception as e:
+        print(f"[TTS ERROR] {type(e).__name__}: {e}", flush=True)
+
         if os.path.exists(temp_path):
             os.unlink(temp_path)
-        raise HTTPException(status_code=500, detail=f"TTS generation failed: {e}")
+
+        raise HTTPException(
+            status_code=500,
+            detail=f"TTS generation failed: {type(e).__name__}: {e}",
+        )
+
 
     def _stream_and_cleanup():
         try:

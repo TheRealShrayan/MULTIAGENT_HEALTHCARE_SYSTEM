@@ -13,7 +13,12 @@ router = APIRouter()
 _executor = ThreadPoolExecutor(max_workers=4)
 
 
-def _invoke_workflow(workflow, session_id: str, message: str) -> tuple[str, str]:
+
+def _invoke_workflow(
+    workflow,
+    session_id: str,
+    message: str,
+) -> tuple[str, str, str | None]:
     inputs = {
         "messages": [HumanMessage(content=message)],
         "session_id": session_id,
@@ -22,6 +27,13 @@ def _invoke_workflow(workflow, session_id: str, message: str) -> tuple[str, str]
 
     result = workflow.invoke(inputs, config=config)
 
+    if result.get("route") == "ecg_scan":
+        return (
+            "Opening the ECG scanner. Upload your ECG image there to begin the analysis.",
+            "healthcare",
+            "open_ecg_scanner",
+        )
+
     messages = result.get("messages", [])
     new_responses = [
         m for m in messages
@@ -29,12 +41,14 @@ def _invoke_workflow(workflow, session_id: str, message: str) -> tuple[str, str]
     ]
 
     if new_responses:
-        return str(new_responses[-1].content).strip(), "healthcare"
+        return str(new_responses[-1].content).strip(), "healthcare", None
 
     return (
         "Thank you for the information. Is there anything else you'd like to share?",
         "healthcare",
+        None,
     )
+
 
 
 @router.post("/api/chat", response_model=ChatResponse)
@@ -80,7 +94,7 @@ async def chat(
         )
 
         loop = asyncio.get_running_loop()
-        response_text, agent = await loop.run_in_executor(
+        response_text, agent,action = await loop.run_in_executor(
             _executor,
             _invoke_workflow,
             workflow,
@@ -95,6 +109,11 @@ async def chat(
             agent_name=agent,
         )
 
-        return ChatResponse(response=response_text, agent=agent)
+        return ChatResponse(
+
+            response=response_text,
+            agent=agent,
+            action=action,
+)
     finally:
         db.close()

@@ -102,6 +102,7 @@ export default function Onboarding() {
             { icon: '🧠', label: 'Specialist Agents', sub: 'Cardiology · Pharmacology · Emergency' },
             { icon: '📋', label: 'PDF Health Reports', sub: 'Shareable consultation summaries' },
             { icon: '🏥', label: 'Hospital Finder', sub: 'GPS-based emergency routing' },
+            { icon: '🚑', label: 'Ambulance Assistance', sub: 'Confirmation-based emergency dialer' },
           ].map(({ icon, label, sub }) => (
             <li key={label} className="onboarding-feature-item">
               <span className="onboarding-feature-icon">{icon}</span>
